@@ -234,6 +234,22 @@ def resolve_ref(repo, ref):
     return _PINS[key]
 
 
+# rdgen still restores build artifacts with actions/download-artifact@master. That
+# branch is a 2020 snapshot (v2.0.0) that talks to GitHub's retired artifact service,
+# so it cannot see what upload-artifact v4+ stored and the step fails with "Unable to
+# list artifacts for the run". Use the versions rdgen already uses for its other steps.
+LEGACY_ARTIFACT_REFS = {
+    "actions/download-artifact@master": "actions/download-artifact@v8",
+    "actions/upload-artifact@master": "actions/upload-artifact@v7",
+}
+
+
+def modern_artifact_actions(text):
+    for old, new in LEGACY_ARTIFACT_REFS.items():
+        text = re.sub(rf"(uses: +){re.escape(old)}(?=\s)", rf"\g<1>{new}", text)
+    return text
+
+
 def pin_actions(text):
     """Pin every third-party action to the commit its tag names today.
 
@@ -270,7 +286,7 @@ def main(rdgen):
               "# (https://github.com/bryangerlach/rdgen, GPL-3.0). Edit that script, not this file.\n")
     for name, text in outputs.items():
         with open(os.path.join(WF_OUT, name), "w", encoding="utf-8") as f:
-            f.write(header + pin_actions(text))
+            f.write(header + pin_actions(modern_artifact_actions(text)))
     # prepare-config.yml is written by hand; pin its actions the same way.
     own = os.path.join(WF_OUT, "prepare-config.yml")
     with open(own, encoding="utf-8") as f:

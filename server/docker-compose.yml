@@ -1,0 +1,23 @@
+# Alternative to install.sh for servers that already run Docker.
+#   HOST=<public IP or domain> docker compose up -d
+#   cat data/id_ed25519.pub   # the key for igis/config.json
+services:
+  hbbs:
+    container_name: igis-desk-hbbs
+    image: rustdesk/rustdesk-server:latest
+    command: hbbs -k _ -r ${HOST:?set HOST to the public IP or domain}:21117
+    volumes:
+      - ./data:/root
+    network_mode: host
+    depends_on:
+      - hbbr
+    restart: unless-stopped
+
+  hbbr:
+    container_name: igis-desk-hbbr
+    image: rustdesk/rustdesk-server:latest
+    command: hbbr -k _
+    volumes:
+      - ./data:/root
+    network_mode: host
+    restart: unless-stopped

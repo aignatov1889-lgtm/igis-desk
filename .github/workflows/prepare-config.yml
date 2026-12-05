@@ -1,0 +1,31 @@
+# Replaces rdgen's fetch-encrypted-secrets.yml: the build settings live in
+# igis/config.json in this repository instead of on an rdgen web server.
+# The artifact keeps rdgen's name so the build jobs taken from rdgen stay unchanged.
+name: Prepare IGIS Desk settings
+
+on:
+  workflow_call:
+
+jobs:
+  download-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Build settings from igis/config.json
+        run: |
+          python3 igis/make_secrets.py igis/config.json > secrets.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("secrets.json"))
+          for k in ("appname", "filename", "server", "serverPort", "key", "compname"):
+              print(f"{k:12} = {d[k]}")
+          PY
+
+      - name: Upload settings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: encrypted-secrets-zip
+          path: secrets.json
+          retention-days: 1

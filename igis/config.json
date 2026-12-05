@@ -1,0 +1,57 @@
+{
+  "appname": "IGISDesk",
+  "exename": "IGISDesk",
+  "compname": "IGIS",
+  "urlLink": "https://igis.space",
+  "downloadLink": "https://github.com/aignatov1889-lgtm/igis-desk/releases/latest",
+
+  "serverIP": "",
+  "serverPort": "21116",
+  "key": "",
+  "apiServer": "",
+
+  "icon": "igis/icon.png",
+  "logo": "igis/logo.png",
+  "privacy": "",
+
+  "theme": "system",
+  "themeDorO": "default",
+  "themeColor": "#1F6FEB",
+  "themeSurfaceLight": "",
+  "themeSurfaceDark": "",
+  "themeMeColor": "",
+
+  "direction": "both",
+  "installation": "installationY",
+  "settings": "settingsY",
+  "permanentPassword": "",
+  "passApproveMode": "password-click",
+  "verificationMethod": "use-both-passwords",
+  "hidecm": false,
+  "denyLan": false,
+  "enableDirectIP": true,
+  "autoClose": false,
+
+  "permissionsType": "custom",
+  "enableKeyboard": true,
+  "enableClipboard": true,
+  "enableFileTransfer": true,
+  "enableAudio": true,
+  "enableTCP": true,
+  "enableRemoteRestart": true,
+  "enableRecording": true,
+  "enableBlockingInput": true,
+  "enableRemoteModi": false,
+  "removeWallpaper": true,
+  "enablePrinter": true,
+  "enableCamera": true,
+  "enableTerminal": true,
+
+  "delayFix": true,
+  "xOffline": false,
+  "removeNewVersionNotif": true,
+  "update_public_key": "",
+
+  "defaultManual": "",
+  "overrideManual": ""
+}

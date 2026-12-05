@@ -1,0 +1,31 @@
+# Replaces rdgen's action of the same name: the settings arrive as plain JSON
+# (igis/config.json holds nothing secret), so this only exports them.
+name: 'Load IGIS Desk settings'
+description: 'Exports secrets.json from prepare-config.yml as environment variables'
+inputs:
+  zip_password:
+    description: 'Unused, kept so the rdgen steps calling this stay unchanged'
+    required: false
+    default: ''
+  json_path:
+    description: 'Path to the settings JSON'
+    required: false
+    default: 'secrets.json'
+
+runs:
+  using: "composite"
+  steps:
+    - name: Export settings
+      shell: python
+      env:
+        PYTHONUTF8: "1"
+        PYTHONIOENCODING: "utf-8"
+      run: |
+        import json, os
+        with open('${{ inputs.json_path }}', encoding='utf-8') as f:
+            settings = json.load(f)
+        with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env_file:
+            for key, value in settings.items():
+                if value != "" and value is not None:
+                    env_file.write(f"{key}={value}\n")
+        print(f"Loaded {len(settings)} settings for {settings.get('appname')}")

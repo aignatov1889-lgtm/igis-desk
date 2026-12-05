@@ -147,7 +147,8 @@ def windows(src, sha):
         with:
           tag_name: v${{ env.VERSION }}-${{ env.release_suffix }}
           name: ${{ env.appname }} ${{ env.VERSION }} ${{ env.release_note }}
-          body: "RustDesk ${{ env.VERSION }}, сервер связи: ${{ env.server }}. Настройки сборки: igis/config.json."
+          target_commitish: ${{ github.sha }}
+          body: "RustDesk ${{ env.VERSION }}, сервер связи: ${{ env.server }}. Собрано из коммита ${{ github.sha }}, настройки сборки: igis/config.json."
           prerelease: ${{ env.prerelease }}
           files: |
             ./SignOutput/${{ env.filename }}.exe
@@ -193,7 +194,8 @@ def macos(src, sha):
         with:
           tag_name: v${{ env.VERSION }}-${{ env.release_suffix }}
           name: ${{ env.appname }} ${{ env.VERSION }} ${{ env.release_note }}
-          body: "RustDesk ${{ env.VERSION }}, сервер связи: ${{ env.server }}. Настройки сборки: igis/config.json."
+          target_commitish: ${{ github.sha }}
+          body: "RustDesk ${{ env.VERSION }}, сервер связи: ${{ env.server }}. Собрано из коммита ${{ github.sha }}, настройки сборки: igis/config.json."
           prerelease: ${{ env.prerelease }}
           files: ${{ github.workspace }}/${{ env.filename }}-${{ matrix.job.arch }}.dmg
 """

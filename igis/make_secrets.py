@@ -198,7 +198,9 @@ def main(path):
         "themeMeColor": norm_hex(p.get("themeMeColor")),
         "urlLink": p.get("urlLink") or "https://rustdesk.com",
         "downloadLink": p.get("downloadLink") or "https://rustdesk.com/download",
-        "delayFix": "true" if p.get("delayFix", True) else "false",
+        # Only useful with a third-party API login; it removes the key exchange with the
+        # ID server from the client, so it stays off unless asked for.
+        "delayFix": "true" if p.get("delayFix", False) else "false",
         # Neither "true" nor "false": the rdgen upload steps stay skipped.
         "rdgen": "none",
         "xOffline": "true" if p.get("xOffline") else "false",

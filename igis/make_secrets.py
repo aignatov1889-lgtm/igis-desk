@@ -50,7 +50,8 @@ def main(path):
     own_server = bool(server and key)
     if not own_server:
         warn("serverIP or key is empty in igis/config.json: this is a test build "
-             "that uses RustDesk's public server. Fill both in for a production build.")
+             "that uses RustDesk's public server and accepts connections by IP address. "
+             "Fill both in for a production build.")
     server = server or RUSTDESK_SERVER
     key = key or RUSTDESK_KEY
     server_port = str(p.get("serverPort") or "21116")
@@ -146,7 +147,10 @@ def main(path):
 
     default["verification-method"] = verification
     override["access-mode"] = ptype
-    override["direct-server"] = yn(p.get("enableDirectIP", False))
+    # Direct IP access keeps port 21118 open on every computer, so it follows the setting
+    # only when there is a server of our own. A test build always has it: connecting by
+    # IP address inside one network is its only path that does not need RustDesk's server.
+    override["direct-server"] = yn(p.get("enableDirectIP", False) or not own_server)
     hidecm = bool(p.get("hidecm") and perm_pass
                   and verification == "use-permanent-password")
     override["approve-mode"] = "password" if hidecm else p.get(

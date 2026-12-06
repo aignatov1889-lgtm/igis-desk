@@ -30,7 +30,7 @@
   "verificationMethod": "use-both-passwords",
   "hidecm": false,
   "denyLan": false,
-  "enableDirectIP": true,
+  "enableDirectIP": false,
   "autoClose": false,
 
   "permissionsType": "custom",

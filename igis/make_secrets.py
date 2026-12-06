@@ -78,6 +78,12 @@ def main(path):
             f"exename '{filename}' may hold only Latin letters, digits, - and _")
 
     compname = (p.get("compname") or "Purslane Ltd").replace("&", "\\&")
+    # macOS keys privacy permissions and login items on the bundle identifier. Left
+    # empty, the app keeps RustDesk's own (com.carriez.rustdesk) and shares them with it.
+    mac_bundle_id = (p.get("macBundleId") or "").strip()
+    if mac_bundle_id and not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+", mac_bundle_id):
+        raise SystemExit(f"macBundleId '{mac_bundle_id}' must look like space.igis.desk: "
+                         "Latin letters, digits and hyphens in parts joined by dots")
     perm_pass = p.get("permanentPassword") or ""
     verification = p.get("verificationMethod") or "use-both-passwords"
     if verification not in ("use-temporary-password", "use-permanent-password",
@@ -209,6 +215,7 @@ def main(path):
         "compname": compname,
         "androidappid": "com.carriez.flutter_hbb",
         "filename": filename,
+        "macBundleId": mac_bundle_id,
         # Where the build is published: a test build (no own server yet) goes to
         # its own pre-release so it is not mistaken for the one to hand out.
         "release_suffix": "igis" if own_server else "igis-test",

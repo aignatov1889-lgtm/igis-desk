@@ -77,6 +77,56 @@ MAC_ICON_STEP = """
           fi
 """
 
+MAC_ID_STEP = """
+      - name: IGIS bundle identifier
+        if: ${{ env.macBundleId != '' }}
+        shell: bash
+        run: |
+          # rdgen sets the identifier only in AppInfo.xcconfig, which the Xcode project
+          # overrides, so the app would still be com.carriez.rustdesk. macOS keys privacy
+          # permissions and login items on this identifier: the app gets its own.
+          export BID="${{ env.macBundleId }}"
+          PBX=flutter/macos/Runner.xcodeproj/project.pbxproj
+          perl -pi -e 's|PRODUCT_BUNDLE_IDENTIFIER = com\\.carriez\\.rustdesk;|PRODUCT_BUNDLE_IDENTIFIER = "$ENV{BID}";|' "$PBX"
+          perl -pi -e 's|^PRODUCT_BUNDLE_IDENTIFIER = .*|PRODUCT_BUNDLE_IDENTIFIER = $ENV{BID}|' flutter/macos/Runner/Configs/AppInfo.xcconfig
+          perl -pi -e 's|<string>com\\.carriez\\.rustdesk</string>|<string>$ENV{BID}</string>|' flutter/macos/Runner/Info.plist
+          grep -n "PRODUCT_BUNDLE_IDENTIFIER" "$PBX" flutter/macos/Runner/Configs/AppInfo.xcconfig
+          if ! grep -q "PRODUCT_BUNDLE_IDENTIFIER = .$BID.;" "$PBX" || grep -q "com.carriez.rustdesk" "$PBX"; then
+            echo "::error::the Xcode project did not take the bundle identifier $BID"
+            exit 1
+          fi
+"""
+
+MAC_ID_CHECK_STEP = """
+      - name: Check the identity of the built app
+        shell: bash
+        run: |
+          APP=$(find ./flutter/build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          GOT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
+          NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP/Contents/Info.plist")
+          echo "bundle: $APP, name: $NAME, identifier: $GOT"
+          WANT="${{ env.macBundleId }}"
+          if [ -n "$WANT" ] && [ "$GOT" != "$WANT" ]; then
+            echo "::error::bundle identifier is $GOT, expected $WANT"
+            exit 1
+          fi
+"""
+
+# The release tag names the newest build of its kind (test or production), not one
+# commit: a rebuild after a settings change publishes under the same tag.
+MOVE_TAG_STEP = """
+      - name: Point the release tag at this build
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ env.VERSION }}-${{ env.release_suffix }}"
+          gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/$TAG" \\
+            -f sha="${{ github.sha }}" -F force=true --jq '.object.sha' \\
+            || echo "tag $TAG does not exist yet: the release step creates it"
+"""
+
 
 def common(text, sha, label):
     # Inputs: no zip_url; build RustDesk 1.5.3 (the version rdgen tests) unless told otherwise.
@@ -141,6 +191,7 @@ def windows(src, sha):
             ./SignOutput/${{ env.filename }}.msi
           if-no-files-found: error
 
+MOVE_TAG_PLACEHOLDER
       - name: Publish to GitHub release
         continue-on-error: true
         uses: softprops/action-gh-release@v2
@@ -154,8 +205,9 @@ def windows(src, sha):
             ./SignOutput/${{ env.filename }}.exe
             ./SignOutput/${{ env.filename }}.msi
 """
+    publish = publish.replace("\nMOVE_TAG_PLACEHOLDER\n", MOVE_TAG_STEP.rstrip("\n") + "\n\n")
     t = sub(t, r"\n      - name: send file to rdgen server\n.*?(?=\n  cleanup:\n)",
-            publish.rstrip("\n") + "\n", regex=True, count=0, label=label + ":publish")
+            lambda m: publish.rstrip("\n") + "\n", regex=True, count=0, label=label + ":publish")
     return t
 
 
@@ -174,8 +226,11 @@ def macos(src, sha):
             ' || cp "$RUNNER_TEMP/igis/${{ env.iconlink_file }}" ./res/icon.png\n',
             regex=True, label=label + ":icon")
     t = sub(t, "\n      - name: fix connection delay\n",
-            MAC_ICON_STEP + "\n      - name: fix connection delay\n",
+            MAC_ID_STEP + MAC_ICON_STEP + "\n      - name: fix connection delay\n",
             label=label + ":mac-icons")
+    t = sub(t, "\n      - name: Install rcodesign tool\n",
+            MAC_ID_CHECK_STEP + "\n      - name: Install rcodesign tool\n",
+            label=label + ":mac-id-check")
     t = sub(t,
             r'          curl -k -L --tlsv1\.2[^\n]*\n[^\n]*\n[^\n]*logolink_url[^\n]*\n[^\n]*-o "\$ASSETS_DIR/logo\.png"[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*logolink_url[^\n]*\n',
             '          cp "$RUNNER_TEMP/igis/${{ env.logolink_file }}" "$ASSETS_DIR/logo.png"\n',
@@ -188,6 +243,7 @@ def macos(src, sha):
           path: ${{ github.workspace }}/${{ env.filename }}-${{ matrix.job.arch }}.dmg
           if-no-files-found: error
 
+MOVE_TAG_PLACEHOLDER
       - name: Publish to GitHub release
         continue-on-error: true
         uses: softprops/action-gh-release@v2
@@ -199,8 +255,9 @@ def macos(src, sha):
           prerelease: ${{ env.prerelease }}
           files: ${{ github.workspace }}/${{ env.filename }}-${{ matrix.job.arch }}.dmg
 """
+    publish = publish.replace("\nMOVE_TAG_PLACEHOLDER\n", MOVE_TAG_STEP.rstrip("\n") + "\n\n")
     t = sub(t, r"\n      - name: send file to rdgen server\n.*?(?=\n  cleanup:\n)",
-            publish.rstrip("\n") + "\n", regex=True, count=0, label=label + ":publish")
+            lambda m: publish.rstrip("\n") + "\n", regex=True, count=0, label=label + ":publish")
     return t
 
 

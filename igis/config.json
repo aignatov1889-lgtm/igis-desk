@@ -2,6 +2,7 @@
   "appname": "IGISDesk",
   "exename": "IGISDesk",
   "compname": "IGIS",
+  "macBundleId": "space.igis.desk",
   "urlLink": "https://igis.space",
   "downloadLink": "https://github.com/aignatov1889-lgtm/igis-desk/releases/latest",
 

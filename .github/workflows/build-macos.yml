@@ -477,6 +477,24 @@ jobs:
           flutter pub run flutter_launcher_icons
           cd ..
       
+      - name: IGIS bundle identifier
+        if: ${{ env.macBundleId != '' }}
+        shell: bash
+        run: |
+          # rdgen sets the identifier only in AppInfo.xcconfig, which the Xcode project
+          # overrides, so the app would still be com.carriez.rustdesk. macOS keys privacy
+          # permissions and login items on this identifier: the app gets its own.
+          export BID="${{ env.macBundleId }}"
+          PBX=flutter/macos/Runner.xcodeproj/project.pbxproj
+          perl -pi -e 's|PRODUCT_BUNDLE_IDENTIFIER = com\.carriez\.rustdesk;|PRODUCT_BUNDLE_IDENTIFIER = "$ENV{BID}";|' "$PBX"
+          perl -pi -e 's|^PRODUCT_BUNDLE_IDENTIFIER = .*|PRODUCT_BUNDLE_IDENTIFIER = $ENV{BID}|' flutter/macos/Runner/Configs/AppInfo.xcconfig
+          perl -pi -e 's|<string>com\.carriez\.rustdesk</string>|<string>$ENV{BID}</string>|' flutter/macos/Runner/Info.plist
+          grep -n "PRODUCT_BUNDLE_IDENTIFIER" "$PBX" flutter/macos/Runner/Configs/AppInfo.xcconfig
+          if ! grep -q "PRODUCT_BUNDLE_IDENTIFIER = .$BID.;" "$PBX" || grep -q "com.carriez.rustdesk" "$PBX"; then
+            echo "::error::the Xcode project did not take the bundle identifier $BID"
+            exit 1
+          fi
+
       - name: IGIS Dock icon and menu bar glyph
         if: ${{ env.iconlink_url != 'false' }}
         continue-on-error: true
@@ -550,7 +568,7 @@ jobs:
             vcpkg-macos-${{ env.VCPKG_COMMIT_ID }}-
 
       - name: Setup vcpkg
-        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        uses: lukka/run-vcpkg@23bc074d72c38ab6f085a2288bd2f403d35c63af # v11
         with:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: false
@@ -609,6 +627,19 @@ jobs:
           echo -n '${{ env.custom }}' > "$APP/Contents/Resources/custom_.txt"
           ls -l "$APP/Contents/Resources/custom_.txt"
       
+      - name: Check the identity of the built app
+        shell: bash
+        run: |
+          APP=$(find ./flutter/build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          GOT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
+          NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP/Contents/Info.plist")
+          echo "bundle: $APP, name: $NAME, identifier: $GOT"
+          WANT="${{ env.macBundleId }}"
+          if [ -n "$WANT" ] && [ "$GOT" != "$WANT" ]; then
+            echo "::error::bundle identifier is $GOT, expected $WANT"
+            exit 1
+          fi
+
       - name: Install rcodesign tool
         if: env.MACOS_P12_BASE64 != null
         shell: bash
@@ -801,6 +832,17 @@ jobs:
           name: ${{ env.filename }}-macos-${{ matrix.job.arch }}
           path: ${{ github.workspace }}/${{ env.filename }}-${{ matrix.job.arch }}.dmg
           if-no-files-found: error
+
+      - name: Point the release tag at this build
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ env.VERSION }}-${{ env.release_suffix }}"
+          gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/$TAG" \
+            -f sha="${{ github.sha }}" -F force=true --jq '.object.sha' \
+            || echo "tag $TAG does not exist yet: the release step creates it"
 
       - name: Publish to GitHub release
         continue-on-error: true

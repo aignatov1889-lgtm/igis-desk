@@ -435,7 +435,7 @@ jobs:
             vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-
 
       - name: Setup vcpkg
-        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        uses: lukka/run-vcpkg@23bc074d72c38ab6f085a2288bd2f403d35c63af # v11
         with:
           vcpkgDirectory: C:\vcpkg
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
@@ -778,6 +778,17 @@ jobs:
             ./SignOutput/${{ env.filename }}.exe
             ./SignOutput/${{ env.filename }}.msi
           if-no-files-found: error
+
+      - name: Point the release tag at this build
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ env.VERSION }}-${{ env.release_suffix }}"
+          gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/$TAG" \
+            -f sha="${{ github.sha }}" -F force=true --jq '.object.sha' \
+            || echo "tag $TAG does not exist yet: the release step creates it"
 
       - name: Publish to GitHub release
         continue-on-error: true
